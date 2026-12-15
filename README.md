@@ -49,15 +49,22 @@ No database install is needed. The connection string for the throwaway Neon data
 
 ## Run it: the commands, in order
 
-### 1. Bring up the backend and frontend
+**Windows:** type `py` wherever this section says `python`, and use PowerShell in VS Code.
+**Mac or Linux:** use `python3`.
 
-You need **two terminals**.
+### 1. Get the project and start the app
+
+```bash
+git clone https://github.com/aravkavan/crowdcampaign-2.git crowdcampaign-2
+cd crowdcampaign-2
+```
+
+You need **two terminals**, both opened in the `crowdcampaign-2` folder.
 
 **Terminal 1: backend**
 
 ```bash
-git clone https://github.com/aravkavan/crowdcampaign-2.git crowdcampaign-2
-cd crowdcampaign/backend
+cd backend
 npm install
 npm run seed
 npm start
@@ -68,7 +75,7 @@ Wait for `CrowdCampaign API is running at http://localhost:4000`. Leave this ter
 **Terminal 2: frontend**
 
 ```bash
-cd crowdcampaign/frontend
+cd frontend
 npm install
 npm run dev
 ```
@@ -79,66 +86,48 @@ Open **http://localhost:5173**. **Log in as the grader:** username `NYUgrader`, 
 
 ### 2. Set up the team (once)
 
-In a **third terminal**, from the `crowdcampaign` folder:
-
-Mac or Linux:
+In a **third terminal**, in the `crowdcampaign-2` folder:
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r services/orchestrator/requirements.txt     # all three services need the same three packages
-cp services/researcher/.env.example   services/researcher/.env
-cp services/verifier/.env.example     services/verifier/.env
-cp services/orchestrator/.env.example services/orchestrator/.env
+python -m pip install -r services/orchestrator/requirements.txt   # all three services need the same three packages
+python scripts/setup_env.py                                        # makes the three .env files and both secret tokens
 ```
 
-Windows (PowerShell):
+Then paste your own keys after the `=` (no spaces, no quotes):
 
-```powershell
-py -m venv .venv
-.venv\Scripts\Activate.ps1
-pip install -r services\orchestrator\requirements.txt
-copy services\researcher\.env.example   services\researcher\.env
-copy services\verifier\.env.example     services\verifier\.env
-copy services\orchestrator\.env.example services\orchestrator\.env
-```
-
-**Quicker:** after the install, `python3 scripts/setup_env.py` creates the three `.env` files and makes both tokens; `python3 scripts/setup_env.py --check` confirms everything is filled in. The manual steps below do the same thing.
-
-Make **two different** secret tokens (run this twice):
-
-```bash
-python3 -c "import secrets; print(secrets.token_urlsafe(32))"
-```
-
-Then fill in the three `.env` files. They are git-ignored, and each service only ever sees its own:
-
-| File | What goes in |
+| File | What you paste |
 | --- | --- |
-| `services/researcher/.env` | `RESEARCHER_TOKEN` (the first token), a model key (`GEMINI_API_KEY` or `GROQ_API_KEY`), `TAVILY_API_KEY` |
-| `services/verifier/.env` | `VERIFIER_TOKEN` (the second token), a model key. Use a different model from the researcher's if you can: a second opinion from the same model makes the same mistakes. |
-| `services/orchestrator/.env` | both tokens (the same values), and the app login. The login is already filled in with the course's public grader account (`NYUgrader`), so the runs show up when you log in as the grader. Leave `RESEARCHER_URL` and `VERIFIER_URL` empty to use `http://localhost:8001` and `:8002`. |
+| `services/researcher/.env` | `TAVILY_API_KEY` and one model key (`GEMINI_API_KEY` or `GROQ_API_KEY`) |
+| `services/verifier/.env` | one model key. Use a different model from the researcher's if you can: a second opinion from the same model makes the same mistakes. |
+| `services/orchestrator/.env` | nothing: the tokens are made for you, and the app login is already the course's grader account (`NYUgrader`), so the runs show up when you log in as the grader |
 
-Every variable the project reads is listed in the root [`.env.example`](.env.example). In every new terminal, activate the environment again before running a service.
+Check that nothing is missing:
 
-### 3. Run the team on your computer
+```bash
+python scripts/setup_env.py --check      # every line "ok", and "All good." at the end
+```
 
-Four terminals (backend and frontend as in step 1 if you want to look at the app):
+The `.env` files are git-ignored, and each service only ever sees its own. Every variable the project reads is listed in the root [`.env.example`](.env.example).
 
-| Terminal | Folder | Command | You should see |
-| --- | --- | --- | --- |
-| 1 | `backend` | `npm start` | `CrowdCampaign API is running at http://localhost:4000` |
-| 2 | `services/researcher` | `python -m researcher` | it is listening on port 8001 |
-| 3 | `services/verifier` | `python -m verifier` | it is listening on port 8002 |
-| 4 | `services/orchestrator` | `python -m orchestrator check` | both workers awake, both tokens accepted, logged in to the app |
+**Where the verifier runs.** Leave `VERIFIER_URL` in `services/orchestrator/.env` empty to use a verifier on this computer (`http://localhost:8002`). To use the copy deployed on Render, set `VERIFIER_URL=https://<your-service>.onrender.com` there, and put the same `VERIFIER_TOKEN` in Render's environment settings (`python scripts/setup_env.py --show verifier` prints it). The runs in `ORCHESTRATION.md` used the Render copy.
 
-Then, in terminal 4:
+### 3. Run the team
+
+Keep the backend (terminal 1) running, then start the workers, each in its own terminal opened in `crowdcampaign-2`:
+
+| Terminal | Command | You should see |
+| --- | --- | --- |
+| 3 | `cd services/researcher` then `python -m researcher` | `researcher listening on 0.0.0.0:8001` |
+| 4 | `cd services/verifier` then `python -m verifier` (skip this when `VERIFIER_URL` points at Render) | `verifier listening on 0.0.0.0:8002` |
+| 5 | `cd services/orchestrator` then `python -m orchestrator check` | both workers awake, both tokens accepted, logged in to the app, `Everything is ready.` |
+
+Then, in terminal 5:
 
 ```bash
 python -m orchestrator run
 ```
 
-For each campaign in `config.yaml` it asks the researcher for the top K, sends the claims to the verifier, writes `reports/orch-run<N>.md`, adds to its trace log (`traces/orchestrator.jsonl`; the two workers add to theirs), and saves the run through the app's API. Open **Market intel** in the app to see it. A run takes a few minutes.
+For each campaign in `config.yaml` it asks the researcher for the top K, sends the claims to the verifier, writes `reports/orch-run<N>.md`, adds to its trace log (`traces/orchestrator.jsonl`; the two workers add to theirs), and saves the run through the app's API. Open **Market intel** in the app to see it. A run takes a few minutes. `<N>` counts every run saved for the account, so after earlier runs the first report of the day may be `orch-run3.md`, not `orch-run1.md`.
 
 ### 4. Run it again
 
@@ -158,11 +147,17 @@ This asks for confirmation, then deletes every saved run, development, claim and
 
 ### Other commands
 
+From `services/orchestrator`:
+
 ```bash
 python -m orchestrator status                  # what the app remembers
 python -m orchestrator stats                   # round trips, time and tokens per service, from the three trace logs
 python -m orchestrator handcheck               # the work sheet for checking the verifier by hand
+```
 
+From the `crowdcampaign-2` folder:
+
+```bash
 python scripts/selftest.py --all               # the seven worker self-tests (401, 400, repeats, 409, 503, blocked URLs, tiny budget)
 python scripts/extract_trace.py render-log.txt # turn a log copied from Render into traces/verifier.jsonl
 python scripts/sync_shared.py --check          # are the shared files identical in every service? (see "Project structure")
@@ -173,9 +168,13 @@ The worker self-tests cost a few cents at most. `handcheck` prints (and saves as
 Run the unit tests (no keys, no network; the model and the web are faked):
 
 ```bash
-cd services/researcher   && python -m unittest discover -s tests
-cd services/verifier     && python -m unittest discover -s tests
-cd services/orchestrator && python -m unittest discover -s tests
+cd services/researcher
+python -m unittest discover -s tests
+cd ../verifier
+python -m unittest discover -s tests
+cd ../orchestrator
+python -m unittest discover -s tests
+cd ../..
 python -m unittest discover -s tests            # in the project folder: end-to-end tests of all three together
 ```
 
@@ -184,7 +183,7 @@ python -m unittest discover -s tests            # in the project folder: end-to-
 With the backend running:
 
 ```bash
-cd crowdcampaign/backend
+cd backend
 npm run check
 ```
 
