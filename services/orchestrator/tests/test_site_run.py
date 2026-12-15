@@ -29,13 +29,23 @@ class Args:
 class BudgetForOneCampaign(unittest.TestCase):
     def test_a_site_run_gets_a_share_of_the_total_and_nothing_else_changes(self):
         site = for_site_run(CONFIG)
-        self.assertEqual(CONFIG.site_budget_scale, 0.34)
+        self.assertEqual(CONFIG.site_budget_scale, 0.6)
         self.assertEqual((site.total.steps, site.total.fetches, site.total.tokens, site.total.seconds),
-                         (27, 51, 170000, 612))
+                         (48, 90, 300000, 1080))
+        self.assertEqual((CONFIG.k, site.k), (5, 10))  # a website run asks for a longer list...
+        self.assertEqual((CONFIG.max_claims, site.max_claims), (12, 24))  # ...and checks more of its claims
         self.assertEqual(site.researcher_share, CONFIG.researcher_share)
         self.assertEqual(site.network, CONFIG.network)
         self.assertEqual(site.retry, CONFIG.retry)
         self.assertLess(site.reserve_seconds, site.total.seconds)
+
+    def test_site_k_is_checked_like_k(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "config.yaml"
+            text = (Path(__file__).resolve().parents[3] / "config.yaml").read_text(encoding="utf-8")
+            path.write_text(text.replace("  k: 10 ", "  k: 11 "), encoding="utf-8")
+            with self.assertRaises(ConfigError):  # the contract allows at most 10 developments per request
+                load_config(path, load_dotenv=False)
 
     def test_a_tiny_scale_never_goes_below_what_one_call_needs(self):
         tiny = for_site_run(replace(CONFIG, site_budget_scale=0.05))
@@ -45,11 +55,11 @@ class BudgetForOneCampaign(unittest.TestCase):
         self.assertLess(tiny.reserve_seconds, tiny.total.seconds)
 
     def test_the_scale_comes_from_config_yaml_and_is_checked(self):
-        self.assertEqual(load_config(load_dotenv=False).site_budget_scale, 0.34)
+        self.assertEqual(load_config(load_dotenv=False).site_budget_scale, 0.6)
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "config.yaml"
             text = (Path(__file__).resolve().parents[3] / "config.yaml").read_text(encoding="utf-8")
-            path.write_text(text.replace("budget_scale: 0.34", "budget_scale: 7"), encoding="utf-8")
+            path.write_text(text.replace("budget_scale: 0.6 ", "budget_scale: 7 "), encoding="utf-8")
             with self.assertRaises(ConfigError):
                 load_config(path, load_dotenv=False)
 

@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api.js';
-import { formatDate, hostOf, safeHref, claimTotal, countClaims, workersText } from '../lib/format.js';
-import { ClaimCounts } from './ClaimLabel.jsx';
+import { formatDate, hostOf, safeHref, workersText } from '../lib/format.js';
 import MoreText from './MoreText.jsx';
 
 // Your tracker's latest top list for one campaign, shown on the campaign page.
-// Each finding is one short line with "More" next to it; More shows the whole summary, the claim labels and the source.
+// Each finding is one short line with "More" next to it; More shows the whole summary and the source.
 // Everyone who opens the campaign sees it (the server sends the head person's latest list to every viewer), so
 // people writing ideas know what is new. With no research yet it shows nothing, except to someone who can run the
 // team (the head person or a site admin): they see the box with a button that takes them up to "Research this
@@ -35,7 +34,6 @@ function Finding({ item }) {
   const d = item.development;
   const source = d.sources[0];
   const href = source ? safeHref(source.url) : null;
-  const counts = countClaims(item.claims);
   return (
     <li className="intel-mini-item">
       <span className="intel-mini-rank">{item.rank}</span>
@@ -45,26 +43,18 @@ function Finding({ item }) {
           {item.change === 'new' ? <span className="tag-new">New</span> : null}
         </p>
         <MoreText text={d.summary} max={100} className="intel-mini-summary" label={`about ${d.title}`}>
-          {claimTotal(counts) || source ? (
-            <>
-              {claimTotal(counts) ? (
-                <p className="intel-mini-claims">
-                  <ClaimCounts counts={counts} />
-                </p>
-              ) : null}
-              {source ? (
-                <p className="intel-mini-source">
-                  {href ? (
-                    <a href={href} target="_blank" rel="noopener noreferrer">
-                      {hostOf(source.url)}
-                    </a>
-                  ) : (
-                    <span>{source.url}</span>
-                  )}
-                  {d.sources.length > 1 ? ` and ${d.sources.length - 1} more` : ''}
-                </p>
-              ) : null}
-            </>
+          {source ? (
+            <p className="intel-mini-source">
+              Source:{' '}
+              {href ? (
+                <a href={href} target="_blank" rel="noopener noreferrer">
+                  {hostOf(source.url)}
+                </a>
+              ) : (
+                <span>{source.url}</span>
+              )}
+              {d.sources.length > 1 ? ` and ${d.sources.length - 1} more` : ''}
+            </p>
           ) : null}
         </MoreText>
       </div>

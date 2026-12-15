@@ -86,6 +86,8 @@ class Config:
     retry: RetrySettings
     app_retry: RetryPolicy
     site_budget_scale: float = 0.34   # a run started from the website (one campaign) gets this share of the total
+    site_k: int = 0                   # developments asked for in a website run (0: the same K as a full run)
+    site_max_claims: int = 0          # claims sent to the verifier in a website run (0: the same cap as a full run)
 
     def service(self, name: str) -> Service:
         return {"researcher": self.researcher, "verifier": self.verifier}[name]
@@ -205,17 +207,22 @@ def load_config(path=None, *, load_dotenv: bool = True) -> Config:
 
     site = section(raw, "site")
     site_scale = number_value(site, "budget_scale", 0.34, 0.05, 1, "site")
+    site_k = int_value(site, "k", k, 1, 10, "site")  # the contract allows at most 10 developments per request
+    site_claims = int_value(site, "max_claims_per_campaign", max_claims, 1, 50, "site")
 
     return Config(topic=topic, k=k, targets=tuple(targets), researcher=researcher, verifier=verifier, total=total,
                   researcher_share=share, minimum=minimum, reserve_seconds=reserve, max_claims=max_claims,
-                  network=network, retry=retry, app_retry=app_retry, site_budget_scale=site_scale)
+                  network=network, retry=retry, app_retry=app_retry, site_budget_scale=site_scale,
+                  site_k=site_k, site_max_claims=site_claims)
 
 
 def for_site_run(config: Config) -> Config:
     """The settings for ONE campaign started from the website: the same policy, but the TOTAL budget is cut to
-    site.budget_scale of the full run's (the full run covers several campaigns; this one covers a single campaign).
+    site.budget_scale of the full run's (the full run covers several campaigns; this one covers a single campaign),
+    and it may ask for a longer list (site.k) with more claims checked (site.max_claims_per_campaign).
     The split between the workers, the timeouts and the retry rules are unchanged."""
     scale = config.site_budget_scale
     floors = Amounts(steps=2, fetches=2, tokens=2000, seconds=60)       # the same lowest values load_config accepts
     total = Amounts(**{d: round(max(config.total.get(d) * scale, floors.get(d))) for d in DIMENSIONS})
-    return replace(config, total=total, reserve_seconds=min(config.reserve_seconds, total.seconds / 4))
+    return replace(config, total=total, reserve_seconds=min(config.reserve_seconds, total.seconds / 4),
+                   k=config.site_k or config.k, max_claims=config.site_max_claims or config.max_claims)

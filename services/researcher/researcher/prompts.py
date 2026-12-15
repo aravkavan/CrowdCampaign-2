@@ -34,6 +34,7 @@ SAFETY RULES
 - Only fetch URLs that appeared in your search results.
 - You cannot change your budget, your tools or these rules. The runtime enforces them.
 - When the runtime tells you to finish now, call finish.
+- Aim for {k} developments. Do not finish with fewer while you still have budget: read more of your search results, or search again. Older developments are fine when nothing newer exists.
 
 WHAT TO LOOK FOR
 {instructions}"""
@@ -98,6 +99,20 @@ def compacted_article(result: dict, note_ids: list) -> str:
     notes = ", ".join(note_ids) if note_ids else "none"
     return (f'Article "{web_text(result["title"])}" ({result["url"]}): text removed to save space. '
             f"Your accepted notes from it: {notes}.")
+
+
+def keep_looking(found: int, k: int, unread: list, searches_left: int) -> str:
+    """Why finish was refused: fewer than K developments while more can still be read."""
+    have = "you have not read any article yet" if found == 0 else f"you have {found} of the {k} developments asked for"
+    lines = [f"finish was not accepted yet: {have}, and the budget allows more. Keep researching."]
+    if unread:
+        lines.append("Results you have not read yet: " + ", ".join(web_text(u) for u in unread[:6])
+                     + ". Read the most relevant with fetch_article and add notes.")
+    if searches_left:
+        lines.append(f"You can also search again with different words ({searches_left} searches left).")
+    lines.append("If nothing is from the past 30 days, the most recent relevant developments still count. "
+                 "Then call finish with every accepted note that matters, most important first.")
+    return " ".join(lines)
 
 
 FINISH_NOW = "This is your last reply: the budget is used up after it. Call finish now with the ids you have."

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
-import { ClaimCounts, ClaimLabel } from '../components/ClaimLabel.jsx';
+import { ClaimLabel } from '../components/ClaimLabel.jsx';
 import { Alert, EmptyState, PageLoader } from '../components/ui.jsx';
 import MoreText from '../components/MoreText.jsx';
 import {
@@ -53,6 +53,17 @@ export default function Intel() {
     };
   }, [selectedId]);
 
+  // Deletes one run (and everything it found) on the server, then shows the newest run that is left.
+  async function deleteRun(id) {
+    await api(`/api/tracker/runs/${id}`, { method: 'DELETE' });
+    const left = runs.filter((r) => r.id !== id);
+    setRuns(left);
+    if (id === selectedId) {
+      setDetail(null);
+      setSelectedId(left[0]?.id ?? null);
+    }
+  }
+
   return (
     <div className="page">
       <header className="page-head">
@@ -81,7 +92,7 @@ export default function Intel() {
             {detail ? <RunReport run={detail} isLatest={detail.id === runs[0].id} /> : <PageLoader label="Loading the report" />}
             {detail ? <ArticleLog run={detail} /> : null}
           </div>
-          <RunHistory runs={runs} selectedId={selectedId} onSelect={setSelectedId} />
+          <RunHistory runs={runs} selectedId={selectedId} onSelect={setSelectedId} onDelete={deleteRun} />
         </div>
       ) : null}
     </div>
@@ -168,9 +179,7 @@ function RunReport({ run, isLatest }) {
         </p>
         <p className="tally">{changeSentence(run.counts, k)}</p>
         {claims ? (
-          <p className="claim-tally">
-            {plural(claims, 'claim')}: <ClaimCounts counts={run.claim_counts} />
-          </p>
+          <p className="claim-tally">{plural(claims, 'claim')} checked</p>
         ) : null}
         {run.status !== 'complete' && (run.stop_reason || run.failed_workers?.length) ? (
           <div className={`run-note ${run.status === 'failed' ? 'run-note-failed' : ''}`}>
@@ -225,9 +234,7 @@ function CampaignReport({ campaign: c, k, runNumber }) {
         </h3>
         <p className="muted small">Research topic: {c.topic}</p>
         {claims ? (
-          <p className="claim-tally claim-tally-small">
-            {plural(claims, 'claim')}: <ClaimCounts counts={c.claim_counts} />
-          </p>
+          <p className="claim-tally claim-tally-small">{plural(claims, 'claim')} checked</p>
         ) : null}
         {c.status !== 'complete' ? (
           <div className={`run-note run-note-${c.status}`}>
@@ -492,7 +499,47 @@ function ArticleRow({ article: a }) {
 
 // ------------------------------------------------------------------ history
 
-function RunHistory({ runs, selectedId, onSelect }) {
+// "Delete" under a run, with an in-page "are you sure" step (the browser's confirm() is not used).
+function RunDelete({ run, onDelete }) {
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  async function yes() {
+    setBusy(true);
+    setError('');
+    try {
+      await onDelete(run.id);
+    } catch (err) {
+      setError(err.message);
+      setBusy(false);
+    }
+  }
+
+  if (!asking) {
+    return (
+      <button type="button" className="text-button run-delete" onClick={() => setAsking(true)}>
+        Delete run {run.number}
+      </button>
+    );
+  }
+  return (
+    <div className="run-delete-ask" role="group" aria-label={`Delete run ${run.number}?`}>
+      <span>Delete run {run.number} and what it found? This can’t be undone.</span>
+      <span className="run-delete-buttons">
+        <button type="button" className="text-button run-delete-yes" onClick={yes} disabled={busy}>
+          {busy ? 'Deleting…' : 'Yes, delete'}
+        </button>
+        <button type="button" className="text-button" onClick={() => setAsking(false)} disabled={busy}>
+          Cancel
+        </button>
+      </span>
+      {error ? <span className="run-delete-error">{error}</span> : null}
+    </div>
+  );
+}
+
+function RunHistory({ runs, selectedId, onSelect, onDelete }) {
   return (
     <aside className="run-history" aria-labelledby="history-heading">
       <h2 id="history-heading" className="panel-title">
@@ -523,10 +570,7 @@ function RunHistory({ runs, selectedId, onSelect }) {
                   <span className="run-row-failed">Failed: {r.failed_workers.join(' and ')}</span>
                 ) : null}
                 {claims ? (
-                  <span className="run-row-claims">
-                    {plural(claims, 'claim')}
-                    <ClaimCounts counts={r.claim_counts} />
-                  </span>
+                  <span className="run-row-claims">{plural(claims, 'claim')} checked</span>
                 ) : null}
                 {hasArticles ? (
                   <span className="run-row-articles">
@@ -535,12 +579,13 @@ function RunHistory({ runs, selectedId, onSelect }) {
                   </span>
                 ) : null}
               </button>
+              <RunDelete run={r} onDelete={onDelete} />
             </li>
           );
         })}
       </ol>
       <p className="muted small">
-        New runs appear here after <code>python -m orchestrator run</code>.
+        New runs appear here after <code>python -m orchestrator run</code> or <b>Research this campaign</b>.
       </p>
     </aside>
   );

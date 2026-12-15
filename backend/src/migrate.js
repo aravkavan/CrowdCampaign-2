@@ -196,6 +196,15 @@ CREATE TABLE IF NOT EXISTS research_runs (
 );
 CREATE INDEX IF NOT EXISTS research_runs_started ON research_runs (started_at DESC);
 CREATE INDEX IF NOT EXISTS research_runs_campaign ON research_runs (campaign_id, started_at DESC);
+
+-- Trends for a campaign (the trend finder on the campaign page): one saved list per campaign, replaced each time
+-- the head person or a site admin presses "Find trends". Everyone who opens the campaign sees it.
+CREATE TABLE IF NOT EXISTS campaign_trends (
+  campaign_id UUID PRIMARY KEY REFERENCES campaigns(id) ON DELETE CASCADE,
+  trends      JSONB NOT NULL,
+  made_by     UUID REFERENCES users(id) ON DELETE SET NULL,
+  made_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+);
 `;
 
 export async function migrate() {

@@ -90,4 +90,12 @@ export const config = {
     geminiModel: process.env.GEMINI_MODEL?.trim() || 'gemini-3.5-flash-lite',
     timeoutMs: positiveInt(process.env.AI_TIMEOUT_SECONDS, 45) * 1000,
   },
+
+  // The trend finder on the campaign page. With TAVILY_API_KEY set it starts from one live web search
+  // (1 Tavily credit per press); without it, from the campaign's market intel, or the AI's own knowledge.
+  trends: {
+    tavilyKey: process.env.TAVILY_API_KEY?.trim() ?? '',
+    count: Math.min(positiveInt(process.env.TRENDS_COUNT, 10), 15), // how many trends one press asks for
+    restSeconds: positiveInt(process.env.TRENDS_REST_SECONDS, 60), // a campaign's list can be refreshed this often
+  },
 };

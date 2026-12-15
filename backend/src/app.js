@@ -10,6 +10,7 @@ import { campaignsRouter } from './routes/campaigns.js';
 import { researchRouter } from './routes/research.js';
 import { trackerRouter } from './routes/tracker.js';
 import { usersRouter } from './routes/users.js';
+import { trendsRouter } from './routes/trends.js';
 
 export function createApp() {
   const app = express();
@@ -51,6 +52,7 @@ export function createApp() {
   app.use('/api/users', usersRouter);
   app.use('/api/campaigns', campaignsRouter);
   app.use('/api/campaigns', researchRouter); // /:id/research: start, watch and stop the agent team
+  app.use('/api/campaigns', trendsRouter); // /:id/trends: the trend finder on the campaign page
   app.use('/api', aiRouter);
   app.use('/api/tracker', trackerRouter);
 

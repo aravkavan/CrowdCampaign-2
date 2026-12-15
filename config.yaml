@@ -75,7 +75,9 @@ retries:
 # They get this share of the total budget above (the full run covers three campaigns, so about a third).
 # The website also limits how often it will start a run (see backend/.env.example).
 site:
-  budget_scale: 0.34
+  budget_scale: 0.6              # one campaign gets this share of the full run's budget (enough to read ~10 articles)
+  k: 10                          # a website run asks for a list of 10 (a full command-line run keeps k above)
+  max_claims_per_campaign: 24    # claims the verifier checks in a website run (the rest show as "unverified")
 
 # Talking to the CrowdCampaign app (where the run history and last run's top list live).
 app:

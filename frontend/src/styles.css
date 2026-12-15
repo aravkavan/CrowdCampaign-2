@@ -2658,3 +2658,151 @@ code {
     grid-column: auto;
   }
 }
+
+/* Market intel: delete a run from the run history */
+.run-delete {
+  font-size: 0.8rem;
+  padding: 2px 0 0 12px;
+  color: var(--ink-soft);
+}
+
+.run-delete:hover {
+  color: var(--red);
+}
+
+.run-delete-ask {
+  display: grid;
+  gap: 4px;
+  margin: 4px 0 0;
+  padding: 8px 12px;
+  font-size: 0.85rem;
+  border-radius: 10px;
+  background: var(--red-tint);
+  overflow-wrap: anywhere;
+}
+
+.run-delete-buttons {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.run-delete-yes {
+  color: var(--red);
+  font-weight: 700;
+}
+
+.run-delete-error {
+  color: var(--red);
+}
+
+/* Trends for this campaign (TrendsBox): 10 one-line trends, Join / Flip / Stay away, More, Minimise */
+.trends-box {
+  margin-top: 28px;
+  margin-bottom: 24px;
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface, #fff);
+}
+
+.trends-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 16px;
+  flex-wrap: wrap;
+}
+
+.trends-count {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.trends-actions {
+  display: inline-flex;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.trends-from {
+  margin-top: 6px;
+}
+
+.trend-list {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0 0;
+  display: grid;
+  gap: 10px;
+}
+
+.trend {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  gap: 10px;
+  align-items: baseline;
+}
+
+.trend-rank {
+  color: var(--muted);
+  font-weight: 700;
+  font-size: 0.85rem;
+  min-width: 1.4em;
+  text-align: right;
+}
+
+.trend-tag {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  padding: 2px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.trend-join {
+  background: var(--green-tint, #e1f4ea);
+  color: var(--green, #137a4f);
+}
+
+.trend-flip {
+  background: var(--cobalt-tint, #e8eaff);
+  color: var(--cobalt);
+}
+
+.trend-avoid {
+  background: var(--red-tint);
+  color: var(--red);
+}
+
+.trend-body {
+  min-width: 0;
+}
+
+.trend-line {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.trend-more {
+  margin-top: 4px;
+  display: grid;
+  gap: 4px;
+  font-size: 0.925rem;
+}
+
+@media (max-width: 520px) {
+  .trend {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .trend-tag {
+    grid-column: 2;
+    justify-self: start;
+  }
+
+  .trend-body {
+    grid-column: 2;
+  }
+}

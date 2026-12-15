@@ -55,10 +55,12 @@ class FakeModel:
 
     def __init__(self, replies, tokens=500, error=None):
         self.replies, self.tokens, self.error, self.calls = list(replies), tokens, error, 0
+        self.seen = []  # the messages of every call
         self.settings = type("S", (), {"name": "fake-model"})()
 
     def complete(self, messages, max_output_tokens=None):
         self.calls += 1
+        self.seen.append([dict(m) for m in messages])
         if self.error:
             raise self.error
         text = self.replies.pop(0) if self.replies else reply("finish", {"top": []})
@@ -91,7 +93,7 @@ class Harness:
         self.app = build_app(load_config(), trace=trace, model=lambda ctx: self.model, search=search, fetch=fetch,
                              today=lambda: "2026-10-28")
 
-    def ask(self, *, topic="oat milk cold brew", k=5, budget_ms=60_000, steps=10, fetches=10, tokens=100_000, body=None, **kw):
+    def ask(self, *, topic="oat milk cold brew", k=1, budget_ms=60_000, steps=10, fetches=10, tokens=100_000, body=None, **kw):
         body = body or {
             "request_id": str(uuid.uuid4()), "run_id": str(uuid.uuid4()), "time_budget_ms": budget_ms,
             "budget": {"max_steps": steps, "max_fetches": fetches, "max_tokens": tokens},
@@ -127,6 +129,49 @@ class ResearcherTests(unittest.TestCase):
         self.assertEqual(body["usage"]["searches"], 1)
         self.assertEqual(body["usage"]["steps"], 4)
         self.assertEqual(body["usage"]["tokens"], 2000)
+
+    def test_finishing_empty_before_reading_anything_is_sent_back_to_read(self):
+        # What happened on Dec 15: three searches, then "finish" with nothing, before reading a single article.
+        h = Harness([reply("search_web", {"query": "oat milk cold brew launch"}),
+                     reply("finish", {"top": []}),
+                     reply("fetch_article", {"url": URL}),
+                     reply("finish", {"top": []}, notes=[GOOD_NOTE]),
+                     reply("finish", {"top": ["n1"]})])
+        body = h.ask().json()
+        self.assertEqual(body["status"], "complete")
+        self.assertEqual(len(body["result"]["developments"]), 1)
+        self.assertEqual(h.fetches, [URL])
+        self.assertTrue(any("you have not read any article yet" in m["content"] for m in h.model.seen[-1] if m["role"] == "user"))
+
+    def test_the_model_is_sent_back_at_most_keep_looking_times_then_its_finish_stands(self):
+        h = Harness([reply("search_web", {"query": "oat milk cold brew launch"})] + [reply("finish", {"top": []})] * 6)
+        body = h.ask().json()
+        self.assertEqual(body["status"], "complete")
+        self.assertEqual(body["result"]["developments"], [])
+        self.assertEqual(body["usage"]["steps"], 7)  # search, refused 5 times (limits.keep_looking), accepted
+
+    def test_finishing_with_fewer_than_k_is_sent_back_to_the_unread_results(self):
+        other = "https://other.example.com/story"
+        second = dict(GOOD_NOTE, url=other, title="A second, separate development in the coffee aisle")
+        h = Harness([reply("search_web", {"query": "oat milk cold brew launch"}),
+                     reply("fetch_article", {"url": URL}),
+                     reply("finish", {"top": []}, notes=[GOOD_NOTE]),
+                     reply("finish", {"top": ["n1"]}),          # 1 of 2: sent back
+                     reply("fetch_article", {"url": other}),
+                     reply("finish", {"top": []}, notes=[second]),
+                     reply("finish", {"top": ["n1", "n2"]})])
+        body = h.ask(k=2).json()
+        self.assertEqual(body["status"], "complete")
+        self.assertEqual(len(body["result"]["developments"]), 2)
+        self.assertEqual(h.fetches, [URL, other])
+        sent_back = [m["content"] for m in h.model.seen[-1] if m["role"] == "user" and "you have 1 of the 2" in m["content"]]
+        self.assertTrue(sent_back and other in sent_back[0])
+
+    def test_a_finish_with_k_developments_is_accepted_at_once(self):
+        h = Harness(HAPPY)
+        body = h.ask(k=1).json()
+        self.assertEqual(body["status"], "complete")
+        self.assertEqual(body["usage"]["steps"], 4)
 
     def test_quote_must_be_in_the_article(self):
         note = dict(GOOD_NOTE, quote="Oatly said it will give away a million free cans to every student in New York.")

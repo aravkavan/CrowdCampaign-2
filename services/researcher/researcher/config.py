@@ -37,6 +37,7 @@ class Limits:
     max_fetches: int = 40
     max_tokens: int = 200_000
     max_seconds: int = 900
+    keep_looking: int = 5  # times the model is sent back to read more when it finishes with fewer than K
 
 
 @dataclass
@@ -83,6 +84,7 @@ def load_config(path: Path | str | None = None) -> Config:
         max_fetches=int_value(lim, "max_fetches", 40, 0, 200, "limits"),
         max_tokens=int_value(lim, "max_tokens", 200_000, 2000, 5_000_000, "limits"),
         max_seconds=int_value(lim, "max_seconds", 900, 5, 3600, "limits"),
+        keep_looking=int_value(lim, "keep_looking", 5, 0, 10, "limits"),
     )
 
     se = section(raw, "search")

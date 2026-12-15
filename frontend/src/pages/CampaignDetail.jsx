@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { Alert, EmptyState, PageLoader, StatusBadge } from '../components/ui.jsx';
 import MarketIntelBox from '../components/MarketIntelBox.jsx';
+import TrendsBox from '../components/TrendsBox.jsx';
 import { formatDateTime, timeLeft } from '../lib/format.js';
 import JudgingList from './campaign/JudgingList.jsx';
 import AdminResearchBox from './campaign/AdminResearchBox.jsx';
@@ -109,6 +110,7 @@ export default function CampaignDetail() {
 
       {campaign.winner ? <WinnerBanner winner={campaign.winner} campaign={campaign} /> : null}
 
+      <TrendsBox campaignId={campaign.id} />
       <MarketIntelBox campaignId={campaign.id} reloadKey={intelVersion} canResearch={canResearch} isOrganizer={campaign.is_organizer} />
 
       {campaign.is_organizer ? (

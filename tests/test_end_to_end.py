@@ -114,6 +114,14 @@ class QuietServer(ThreadingHTTPServer):
         super().handle_error(request, client_address)
 
 
+def no_keep_looking(config):
+    """The scripted researcher model gives one development per campaign and then finishes; with K = 5 the real agent
+    would send it back to read more and the script would run out of step. Turned off here; the rule itself is
+    tested in services/researcher/tests."""
+    config.limits.keep_looking = 0
+    return config
+
+
 class FakeModel:
     """Stands in for the model company's web API. Like the real ChatModel it writes one trace line per call."""
 
@@ -251,7 +259,7 @@ class World:
                 {"title": "Oatly story", "url": URL_2, "published": "2026-09-15", "snippet": "Oatly launched..."}]}
 
         return researcher_server.build_app(
-            researcher_config.load_config(),
+            no_keep_looking(researcher_config.load_config()),
             trace=WorkerTrace("researcher", stream=self.logs["researcher"], redactor=WorkerRedactor()),
             model=lambda ctx: FakeModel(ctx, ResearcherReply, research_answer, self.research_delay),
             search=search, fetch=self.fetcher("researcher"), today=lambda: "2026-10-28")

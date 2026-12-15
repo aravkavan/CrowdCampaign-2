@@ -14,6 +14,7 @@
 //   GET    /api/tracker/runs            app: run history
 //   GET    /api/tracker/runs/latest     app: the latest run, in full
 //   GET    /api/tracker/runs/:id        app: one run, in full, with its articles
+//   DELETE /api/tracker/runs/:id        app: delete one of your runs, and everything it found
 //   GET    /api/tracker/campaigns/:id   app: a campaign's latest intel, for everyone who opens it
 import { Router } from 'express';
 import { query, withTransaction } from '../db.js';
@@ -392,6 +393,18 @@ trackerRouter.get('/runs/:id', async (req, res) => {
   const run = await runDetail(req.user.id, (h) => h.find((r) => r.id === id));
   if (!run) throw new HttpError(404, 'Run not found.');
   res.json({ run });
+});
+
+// DELETE /api/tracker/runs/:id -> delete one of YOUR runs (404 for anyone else's, like GET).
+//   Everything the run saved goes with it (the database cascades): its campaigns, top lists, claims, articles,
+//   and the developments it found first, which also leave any later run's top list. The other runs stay.
+//   The website's run limits (research_runs) are a separate log and are not reset by this.
+trackerRouter.delete('/runs/:id', async (req, res) => {
+  const id = String(req.params.id).toLowerCase();
+  if (!isUuid(id)) throw new HttpError(404, 'Run not found.');
+  const { rows } = await query('DELETE FROM tracker_runs WHERE id = $1 AND owner_id = $2 RETURNING number', [id, req.user.id]);
+  if (!rows[0]) throw new HttpError(404, 'Run not found.');
+  res.json({ deleted: true, number: rows[0].number });
 });
 
 // GET /api/tracker/campaigns/:id -> the campaign's most recent top K, for everyone who opens the campaign

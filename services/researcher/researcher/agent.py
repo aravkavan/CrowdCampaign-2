@@ -112,6 +112,8 @@ class ResearchAgent:
         self._pending_article: str | None = None
         self.credits = 0
         self.finish_attempts = 0
+        self.keep_looking_nudges = 0  # times the model was sent back to read more before finishing
+        self.tried: set = set()  # url keys of every article the model asked to read, read or not
         self.final_keys: list = []
         self.forced_reason: str | None = None  # a budget code, once the model has been told to finish now
         self.messages = [
@@ -156,6 +158,13 @@ class ResearchAgent:
                               f"no ids when you ranked. Call finish again and include any of {', '.join(new_ids)} "
                               "that belong in the top list.")
                 continue
+            if action.tool == "finish" and self._should_keep_looking():
+                # The model wants to stop with fewer than K developments while it can still read more.
+                # Send it back to the results it has not read (or to search again), a few times at most.
+                self.keep_looking_nudges += 1
+                self._observe(feedback + prompts.keep_looking(self._developments_found(), self.k,
+                                                              self._unread_results(), self._left()["searches"]))
+                continue
             if action.tool == "finish":
                 problem = self._finish(action.args, extra=new_ids)
                 if problem is None:
@@ -189,6 +198,22 @@ class ResearchAgent:
         if self.budget.steps <= 1 and not self.notes:
             raise err  # the very first call failed for good (bad key, no credits): a real failure (500)
         return self._partial("upstream_error", f"stopped: {err.message}")
+
+    def _developments_found(self) -> int:
+        return len({self._root(note_id) for note_id in self.notes})
+
+    def _unread_results(self) -> list:
+        """Search results the model has not asked to read yet, in the order they were found."""
+        return [r["url"] for key, r in self.search_urls.items() if key not in self.tried]
+
+    def _should_keep_looking(self) -> bool:
+        """Finishing with fewer than K developments is refused (a few times at most) while there is still something
+        to read (an unread result, or a search left) and the budget allows a download plus a few replies
+        (read, add notes, finish)."""
+        left = self._left()
+        return (self.keep_looking_nudges < self.config.limits.keep_looking and self._developments_found() < self.k
+                and bool(self.search_urls) and (bool(self._unread_results()) or left["searches"] >= 1)
+                and self.forced_reason is None and left["fetches"] >= 1 and left["steps"] >= 3)
 
     def _left(self) -> dict:
         b = self.budget
@@ -267,6 +292,7 @@ class ResearchAgent:
             return "fetch_article refused: you can only fetch URLs from your search results. Pick one of those."
         if key in self.fetched:
             return "fetch_article skipped: you already read this article in this request. Pick a different result."
+        self.tried.add(key)
         try:
             result = self.fetch_fn(url)
         except BudgetExhausted as err:

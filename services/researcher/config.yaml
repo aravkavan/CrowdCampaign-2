@@ -51,10 +51,11 @@ tools:
 # smaller. When any budget runs out the agent stops and answers "partial" with what it already has.
 limits:
   max_steps: 40        # model calls
-  max_searches: 3      # search_web calls (not part of the contract's budget; this service's own cap)
+  max_searches: 5      # search_web calls (not part of the contract's budget; this service's own cap)
   max_fetches: 40      # every outbound page request: the page, each redirect, and each robots.txt
   max_tokens: 200000   # prompt + reply tokens across all model calls
   max_seconds: 900     # wall-clock time from the moment the request arrives
+  keep_looking: 5      # if the model finishes with fewer than K developments while it can still read more, send it back (at most this often; 0 turns it off)
 
 # Retries for transient failures (timeouts, per-minute rate limits, server errors).
 # Terminal failures (bad key, daily quota, payment required) are never retried.
